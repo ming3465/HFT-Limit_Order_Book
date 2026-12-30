@@ -41,6 +41,29 @@ include(CTest)
 enable_testing()
 add_test(NAME smoke COMMAND lob_smoke)
 
+# ---- Kafka pipeline ----
+# The engine itself does not depend on Kafka, so it is always built and tested.
+add_library(lob_pipeline
+    Kafka/Messages.cpp
+    Kafka/MatchingEngine.cpp
+    Kafka/LobsterFeed.cpp)
+target_include_directories(lob_pipeline PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/Kafka)
+target_link_libraries(lob_pipeline PUBLIC lob_core)
+
+add_executable(lob_engine_test Kafka/engine_test.cpp)
+target_link_libraries(lob_engine_test PRIVATE lob_pipeline)
+add_test(NAME engine COMMAND lob_engine_test)
+
+option(LOB_KAFKA "Build the Kafka programs (needs librdkafka)" OFF)
+if (LOB_KAFKA)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(RDKAFKA REQUIRED IMPORTED_TARGET rdkafka++)
+    foreach(program feed engine trades)
+        add_executable(lob_${program} Kafka/${program}_main.cpp)
+        target_link_libraries(lob_${program} PRIVATE lob_pipeline PkgConfig::RDKAFKA)
+    endforeach()
+endif()
+
 set(CPACK_PROJECT_NAME ${PROJECT_NAME})
 set(CPACK_PROJECT_VERSION ${PROJECT_VERSION})
 include(CPack)

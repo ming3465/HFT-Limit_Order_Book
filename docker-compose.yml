@@ -1,0 +1,29 @@
+services:
+  kafka:
+    image: apache/kafka:4.2.0
+    # The image's default configuration is a single node reachable at localhost:9092.
+    # Setting any KAFKA_ variable here would replace all of those defaults.
+    ports:
+      - "127.0.0.1:9092:9092"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null"]
+      interval: 3s
+      timeout: 10s
+      retries: 20
+
+  # Run once with: docker compose run --rm topics
+  topics:
+    image: apache/kafka:4.2.0
+    profiles: [setup]
+    network_mode: "service:kafka"
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    # The books are rebuilt from the orders topic, so it must never expire.
+    command:
+      - |
+        for topic in orders trades; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists \
+            --topic "$$topic" --partitions 4 --config retention.ms=-1 --config retention.bytes=-1 || exit 1
+        done
