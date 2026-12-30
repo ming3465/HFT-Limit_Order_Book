@@ -1,0 +1,35 @@
+name: CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  book:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+      - run: cmake --build build -j
+      - run: ctest --test-dir build --output-on-failure
+
+  kafka:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y librdkafka-dev pkg-config
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DLOB_KAFKA=ON
+      - run: cmake --build build -j
+      - run: docker compose up -d --wait kafka
+      - run: docker compose run --rm topics
+      - name: Crash test on real LOBSTER data
+        run: |
+          mkdir data
+          for name in AAPL_2012-06-21_50 GOOG_2012-06-21_1 MSFT_2012-06-21_50; do
+            unzip -q -j "DatasetZipped/LOBSTER_SampleFile_$name.zip" '*message*' -d data
+          done
+          RATE=12000 Kafka/crash_test.sh build AAPL="$(ls data/AAPL*)" GOOG="$(ls data/GOOG*)" MSFT="$(ls data/MSFT*)"
+      - if: failure()
+        run: docker compose logs kafka | tail -100
