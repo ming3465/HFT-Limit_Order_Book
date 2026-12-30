@@ -229,6 +229,10 @@ void Book::addOrder(int orderId, bool buyOrSell, int shares, int limitPrice,
 {
     std::lock_guard<std::mutex> g(bookMutex);
 
+    // A second live order with the same ID would sit in the price level without
+    // an orderMap entry, so it could never be removed and matching would not end.
+    if (shares <= 0 || orderMap.find(orderId) != orderMap.end()) return;
+
     int residual = shares;
     if (buyOrSell && lowestSell != nullptr && limitPrice >= lowestSell->limitPrice) {
         residual = matchUnlocked(orderId, true, shares, limitPrice, outTrades);

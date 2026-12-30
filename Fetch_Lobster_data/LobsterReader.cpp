@@ -67,8 +67,9 @@ ReplayStats replay(Book& book, const std::vector<Message>& msgs)
             case 4: {
                 // Visible execution against a resting order. LOBSTER's
                 // direction column reports the SIDE OF THE RESTING ORDER, so
-                // an aggressive crossing order is the opposite side.
-                book.addOrder(-m.orderId, !buy, m.shares, m.price);
+                // an aggressive crossing order is the opposite side. An execution
+                // never rests, so any unmatched part is dropped, not posted.
+                book.executeOrder(-m.orderId, !buy, m.shares, m.price);
                 ++s.executes;
                 break;
             }

@@ -85,6 +85,17 @@ int main() {
     assert(ladder.orderCount() == 0);
     std::cout << "[5] AVL stress (1024 sequential add+cancel) passed\n";
 
+    // ---- Test 6: a duplicate live ID is ignored and cannot corrupt the level ----
+    Book dup;
+    dup.addOrder(/*id*/ 1, /*buy*/ true, /*shares*/ 10, /*price*/ 100);
+    dup.addOrder(/*id*/ 1, /*buy*/ true, /*shares*/ 10, /*price*/ 100);
+    assert(dup.orderCount() == 1);
+    assert(dup.volumeAt(100, true) == 10);
+    auto dupTrades = dup.executeOrder(/*id*/ 2, /*buy*/ false, /*shares*/ 20, /*price*/ 100);
+    assert(dupTrades.size() == 1);
+    assert(!dup.hasBid());
+    std::cout << "[6] duplicate order ID ignored\n";
+
     std::cout << "all asserts passed\n";
     return 0;
 }
